@@ -7,133 +7,88 @@ WebAssembly. There is no backend and no database: you only need to put the build
 
 ## Method 1: Docker (recommended)
 
-Docker is the recommended way: you do not need Node.js, pnpm or any other development environment. The image already
-contains the complete site (served by nginx, for amd64 and arm64), it is versioned, and upgrading is just switching to
-a newer image. All you need is to [install Docker](https://docs.docker.com/get-docker/) first.
+No Node.js, pnpm or other development environment needed. The image contains the complete site (served by nginx, for
+amd64 and arm64).
 
-```sh
-docker run -d --name vrime --restart unless-stopped -p 8000:80 ghcr.io/zhou9110/vrime:latest
-```
+TL;DR:
 
-Then open <http://localhost:8000>. In `-p 8000:80`, `8000` is the port on your computer and can be changed;
-`--restart unless-stopped` starts the container again automatically after the computer restarts.
+1. [Install Docker](https://docs.docker.com/get-docker/) first.
+2. Run:
+
+   ```sh
+   docker run -d --name vrime --restart unless-stopped \
+     -p 8000:80 -p 8443:443 \
+     -v vrime-certs:/etc/vrime/certs \
+     ghcr.io/zhou9110/vrime:latest
+   ```
+
+3. Open <http://localhost:8000>.
+
+* `-p 8000:80 -p 8443:443`: the HTTP and HTTPS ports; the number on the left is the port on your computer and can be changed.
+* `-v vrime-certs:...`: keeps the HTTPS certificate, so it stays the same when the container is recreated.
+* `--restart unless-stopped`: starts the container again after the computer restarts.
 
 The image comes in two variants:
 
-| Tag | Content | Size (estimated) |
+| Tag | Content | Download size |
 | --- | --- | --- |
-| `latest`, `2.4.0` | **Full**: includes the speech recognition model, so voice input works out of the box and offline | about 270MB to pull, about 410MB unpacked |
-| `latest-slim`, `2.4.0-slim` | **Slim**: no speech model, voice input is unavailable, everything else is the same | about 95MB to pull, about 210MB unpacked |
+| `latest`, `2.4.0` | **Full**: includes the speech recognition model, so voice input works out of the box and offline | about 270MB |
+| `latest-slim`, `2.4.0-slim` | **Slim**: no speech model, voice input is unavailable, everything else is the same | about 95MB |
 
-Most people should use the full variant. Use the slim one if you only want to type, or want to save space or traffic.
-You can also pin a specific version, for example `ghcr.io/zhou9110/vrime:2.4.0`.
+**Upgrading**: `docker pull` the new image, `docker rm -f vrime`, then run the `docker run` command above again.
+As long as the address and port you open the site with stay the same, the settings and user dictionary saved in your
+browser are not affected.
 
-**Upgrading**: pull the new image and recreate the container. As long as the address and port you use to open the site
-stay the same, the settings and user dictionary saved in your browser are not affected (they live in the browser, not in
-the container; a different port counts as a different website):
+<details>
+<summary><b>Advanced: HTTPS (for other devices on your network)</b></summary>
 
-```sh
-docker pull ghcr.io/zhou9110/vrime:latest
-docker rm -f vrime
-docker run -d --name vrime --restart unless-stopped -p 8000:80 ghcr.io/zhou9110/vrime:latest
-```
+The image serves both HTTP (80) and HTTPS (443, self-signed certificate). On this computer, opening the site through
+`localhost` does not need HTTPS. When **other devices** (phones, headsets) open it through a LAN address, browsers only
+allow the microphone, app installation and offline caching over HTTPS.
 
-### HTTPS (self-signed certificate)
+When another device opens `https://<computer address>:8443`, the browser warns that the certificate is not trusted (it
+is self-signed and only covers `localhost`). Click "Advanced → Proceed anyway" to use the site, but you cannot install
+the app or use it offline.
 
-The image serves both HTTP (80) and HTTPS (443). HTTPS uses a self-signed certificate that is generated when the
-container starts. On the computer that runs Docker, opening the site through `localhost` gives you every feature,
-including voice input, without HTTPS. But when **other devices** (phones, headsets) open it through a LAN address,
-browsers only allow the microphone, app installation and offline caching over HTTPS.
+* To make other devices fully trust the site, put Caddy, Traefik or similar in front and let it provide a trusted certificate.
+* `-e VRIME_HTTPS=off`: turns off the HTTPS inside the container (for example when you already have your own reverse proxy).
 
-```sh
-docker run -d --name vrime --restart unless-stopped \
-  -p 8000:80 -p 8443:443 \
-  -v vrime-certs:/etc/vrime/certs \
-  ghcr.io/zhou9110/vrime:latest
-```
+</details>
 
-* `-p 8443:443`: the HTTPS port; the port on your computer can be changed.
-* `-v vrime-certs:/etc/vrime/certs`: keeps the certificate in a volume. Without it, a new certificate is generated
-  every time the container is recreated, and the browser's "proceed anyway" has to be confirmed again.
-* `-e VRIME_HTTPS=off`: turns HTTPS off when you do not need it.
-
-When another device opens `https://<computer address>:8443`, the browser warns that the certificate is not trusted:
-it is self-signed, and a container cannot know the LAN address of its host, so the certificate only covers `localhost`.
-Click "Advanced → Proceed anyway" to use the site. On a Meta Quest opened this way, typing and copy/paste are verified
-to work (that was verified with the certificate of the single-file program; this image's certificate has not been
-tried on a headset), and voice input has not been tested. Opened this way you cannot install the app or use it
-offline, because browsers only allow the service worker to register when the certificate is trusted.
-
-> To make other devices fully trust the site (so the app can be installed and used offline), put Caddy, Traefik or a
-> cloud load balancer in front, let it provide a trusted certificate, and turn the built-in HTTPS off with
-> `-e VRIME_HTTPS=off`.
-
-The certificate is valid for about 2 years and is replaced automatically when the container starts with less than 30
-days left; the private key stays in the volume and is never served over the web.
-
-### Building the image yourself
+<details>
+<summary><b>Advanced: building the image yourself</b></summary>
 
 ```sh
-# slim (default)
-docker build -t vrime:slim .
-
-# full: download the speech model from the given address at build time (no trailing slash)
-docker build --build-arg ASR_MODEL_URL=https://your-host.example.com/asr -t vrime:full .
-
-docker run -d --name vrime -p 8000:80 vrime:full
+docker build -t vrime:slim .   # slim
+docker build --build-arg ASR_MODEL_URL=https://your-host.example.com/asr -t vrime:full .   # full: downloads the speech model at build time (no trailing slash)
 ```
 
-The [Dockerfile](../Dockerfile) in the repository root uses the prebuilt WASM committed to the repository and takes
-about a minute (the full variant also needs to download the model). [Dockerfile.full](../Dockerfile.full) compiles the
-whole WASM engine from scratch, which takes a long time and a lot of resources; you only need it if you modify the RIME
-engine.
+[Dockerfile.full](../Dockerfile.full) compiles the whole WASM engine from scratch, which is very slow; you only need it
+if you modify the RIME engine.
 
-> For maintainers: to build the full image in CI, set the repository Actions variable `VOICE_RECOGNITION_CDN` to the
-> address that hosts the model (no trailing `/`). Without it the full image fails to build.
+</details>
 
 ## Method 2: Download the prebuilt files
 
-The `latest` release on the [Releases](https://github.com/zhou9110/vrime/releases) page provides `vrime-dist.zip`.
-Unzipped, it is a set of static files you can deploy as they are.
-
-> **Note**: this archive is not updated automatically for every version (check the Releases page for when it was last
-> updated), so it may be older than the version on vrime.org. If you need the latest version, build from source
-> (Method 3).
+The [Releases](https://github.com/zhou9110/vrime/releases) page provides `vrime-dist.zip`; unzipped, it is a set of
+static files you can deploy as they are. Note that it is not updated automatically for every version and may be older
+than vrime.org; build from source if you need the latest.
 
 ## Method 3: Build from source
 
-The repository already contains the prebuilt `rime.wasm` / `rime.js` / `rime.data` / `worker.js` and all the input
-schemas, so you do **not** need emsdk, cmake, boost or any other C++ toolchain. Node.js and pnpm are enough.
+The repository already contains the prebuilt WASM and the input schemas, so you only need Node.js and pnpm, not a C++
+toolchain.
 
 ```sh
-# 1. Clone the repository (do not use --recurse-submodules)
-git clone https://github.com/zhou9110/vrime.git
+git clone https://github.com/zhou9110/vrime.git   # do not use --recurse-submodules
 cd vrime
-
-# 2. Install dependencies
 npm i -g pnpm
 pnpm i
-
-# 3. Build
-pnpm run build-app
+pnpm run build-app   # the output is in dist/, deploy it to a static server
 ```
 
-When it finishes, the output is in the `dist/` directory. Deploy the whole directory to a static server.
-
-To preview the result locally:
-
-```sh
-pnpm run preview
-```
-
-Then open <http://localhost:4173>.
-
-> **Tip**: the build writes the current git commit into the page as version information. If you build outside a git
-> repository (for example from a downloaded source archive), the version shows as `unknown`; you can also set it with
-> the `COMMIT_SHA` environment variable.
-
-> **About `pnpm run build`**: this is the full pipeline the maintainers use for releases (type checking, pruning the
-> input schemas, recompiling the worker). For self-hosting, `pnpm run build-app` is enough.
+`pnpm run preview` previews it locally (<http://localhost:4173>).
+`pnpm run build` is the maintainers' full release pipeline; for self-hosting, `build-app` is enough.
 
 ## Deploying to a hosting platform
 
@@ -148,59 +103,33 @@ Netlify, Vercel, Cloudflare Pages, GitHub Pages and similar platforms all work, 
 
 ## Server requirements
 
-* **HTTPS is required**: PWA installation, the service worker and the microphone (voice input) all need a secure
-  context. `localhost` is the exception, which is convenient for local testing.
-* The **MIME type of `.wasm` files** must be `application/wasm`. Mainstream servers and hosting platforms already
-  configure this; if you set up a server such as Apache yourself, check it.
-* **Enabling gzip / brotli compression is recommended.** `rime.wasm`, `rime.data` and the schema files are large, and
-  compression noticeably speeds up the first load. After the first load they are cached, and the app then works offline.
-* **No history fallback is needed**: the app is a single page and does not rely on server-side routing.
-* **It can be deployed under a sub-path**, for example `https://example.com/vrime/` (open it with the trailing `/`).
+* **HTTPS is required** (except on `localhost`): PWA installation, the service worker and the microphone all need a secure context.
+* The MIME type of `.wasm` files must be `application/wasm`; mainstream servers already do this.
+* Enabling gzip / brotli compression is recommended: the engine and schema files are large, and compression noticeably speeds up the first load.
+* No history fallback is needed; it can be deployed under a sub-path, for example `https://example.com/vrime/` (open it with the trailing `/`).
 
 ## Voice input (optional)
 
 Voice input uses the WebAssembly model of [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx).
-These two large model files (about 210MB in total) are **not in the repository**:
+These two files (about 210MB in total) are **not in the repository**: `sherpa-onnx-wasm-main-asr.wasm` and
+`sherpa-onnx-wasm-main-asr.data`. The Docker full image includes them; with the other methods, without them only voice
+input stops working and the rest is not affected. To enable it:
 
-* `sherpa-onnx-wasm-main-asr.wasm`
-* `sherpa-onnx-wasm-main-asr.data`
-
-The **Docker full** image already includes them, so there is nothing to do.
-With the other deployment methods, if you do not provide these two files, only the voice input button stops working
-(the download reports an error); the rest of the input features are not affected.
-To enable voice input, there are two options:
-
-1. Put the two files in the `public/` directory (or in the root of `dist/` after the build), so that they are served
-   from the same origin as the site;
-2. Host them at another address (for example object storage or a CDN) and pass an address **ending in `/`** through an
-   environment variable at build time:
+1. Put the two files in `public/` (or in the root of `dist/` after the build), so they are served from the same origin as the site;
+2. Or host them at another address (object storage or a CDN, which must allow CORS) and pass an address **ending in `/`** at build time:
 
    ```sh
    VOICE_RECOGNITION_CDN=https://your-host.example.com/asr/ pnpm run build-app
    ```
 
-   That address must allow cross-origin requests (CORS).
+`pnpm run speech-model` downloads them into `public/` from an address that already hosts them (here
+`VOICE_RECOGNITION_CDN` has **no** trailing `/`).
 
-If you already have an address that hosts these two files, you can download them into `public/` with
-`pnpm run speech-model` (the `VOICE_RECOGNITION_CDN` read by this script has **no** trailing `/`).
-
-> **Known caching issue**: the app tries to cache the model in the browser's IndexedDB, but in our tests writing the
-> roughly 200MB `sherpa-onnx-wasm-main-asr.data` to the cache failed with an `AbortError` (only the small `.wasm` file
-> was cached). That means the model of about 200MB may be downloaded again every time you open the voice panel. This is
-> usually not a problem when the model is served from your own computer or LAN; on a slow network, mind the traffic.
-
-## Updating a deployment
-
-Docker: pull the new image and recreate the container (see Method 1). Other methods: pull the new code, rebuild and
-overwrite `dist/`. The app is a PWA with auto-update enabled: the next time a user opens the page, the new version is
-fetched in the background and takes effect on the following load.
+> **Known issue**: writing the roughly 200MB `.data` file to the browser cache fails (`AbortError`), so the model may be
+> downloaded again every time you open the voice panel; mind the traffic on a slow network.
 
 ## Advanced
 
-* To modify or add input schemas, or to recompile the WASM, see [customize.md](./customize.md) and the development
-  workflow in the [README](../README.md).
-* To move the large files (engine, fonts) to a CDN, set the `LIBRESERVICE_CDN` (and `RIME_CDN`) environment variables at
-  build time. For self-hosting you normally do **not** need this: by default every resource is deployed together with
-  the site.
-* License: this project is released under AGPL-3.0-or-later. If you modify it and offer it as a service to others, the
-  license requires you to publish your modified source code; see [LICENSE](../LICENSE).
+* To modify the input schemas or recompile the WASM, see [customize.md](./customize.md) and the [README](../README.md).
+* `LIBRESERVICE_CDN`, `RIME_CDN`: move the engine and fonts to a CDN; normally not needed for self-hosting.
+* License: AGPL-3.0-or-later. If you modify it and offer it as a service to others, you must publish your modified source code; see [LICENSE](../LICENSE).
