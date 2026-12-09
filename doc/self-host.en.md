@@ -32,8 +32,8 @@ The image comes in two variants:
 
 | Tag | Content | Download size |
 | --- | --- | --- |
-| `latest`, `2.4.0` | **Full**: includes the speech recognition model, so voice input works out of the box and offline | about 270MB |
-| `latest-slim`, `2.4.0-slim` | **Slim**: no speech model in the image; when voice input is used, the browser downloads it from a CDN (about 200MB, needs internet access); everything else is the same | about 95MB |
+| `latest`, `2.4.1` | **Full**: includes the speech recognition model, so voice input works out of the box and offline | about 270MB |
+| `latest-slim`, `2.4.1-slim` | **Slim**: no speech model in the image; when voice input is used, the browser downloads it from a CDN (about 200MB, needs internet access); everything else is the same | about 95MB |
 
 **Upgrading**: `docker pull` the new image, `docker rm -f vrime`, then run the `docker run` command above again.
 As long as the address and port you open the site with stay the same, the settings and user dictionary saved in your
