@@ -55,7 +55,15 @@ docker run -d --name vrime -p 8000:80 vrime:full
 > 维护者：CI 构建完整版时需要在仓库的 Actions 变量中设置 `VOICE_RECOGNITION_CDN`（模型所在地址，不带结尾的 `/`），
 > 否则完整版镜像会构建失败。
 
-## 方式二：从源码构建
+## 方式二：下载预构建文件
+
+在 [Releases](https://github.com/zhou9110/vrime/releases) 页面的 `latest` 版本中提供了 `vrime-dist.zip`，
+解压后即是可直接部署的静态文件。
+
+> **注意**：该压缩包不会随每个版本自动更新（上一次更新时间请以 Releases 页面为准），可能比 vrime.org 上的版本旧。
+> 如果需要最新版本，请使用方式三从源码构建。
+
+## 方式三：从源码构建
 
 仓库已经包含预编译好的 `rime.wasm` / `rime.js` / `rime.data` / `worker.js` 以及各输入方案，
 所以**不需要** emsdk、cmake、boost 等 C++ 工具链，只需要 Node.js 和 pnpm。
@@ -88,14 +96,6 @@ pnpm run preview
 
 > **关于 `pnpm run build`**：这是维护者发布时使用的完整流程（含类型检查、清理输入方案、重新编译 worker）。
 > 自行部署使用 `pnpm run build-app` 即可。
-
-## 方式三：下载预构建文件
-
-在 [Releases](https://github.com/zhou9110/vrime/releases) 页面的 `latest` 版本中提供了 `vrime-dist.zip`，
-解压后即是可直接部署的静态文件。
-
-> **注意**：该压缩包不会随每个版本自动更新（上一次更新时间请以 Releases 页面为准），可能比 vrime.org 上的版本旧。
-> 如果需要最新版本，请使用方式二从源码构建。
 
 ## 部署到托管平台
 
