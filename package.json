@@ -35,6 +35,7 @@
     "check": "vue-tsc --noEmit",
     "build": "pnpm run check && rimraf public/worker.js.map && node --loader ts-node/esm scripts/clean_ime.ts && NODE_ENV=production pnpm run worker && vite build && node --loader ts-node/esm scripts/clean_font.ts",
     "build-app": "rimraf public/worker.js.map && vite build",
+    "exe": "node --loader ts-node/esm scripts/build_exe.ts",
     "test": "playwright test --browser all --fully-parallel test/ && playwright test --fully-parallel test-device/",
     "test:chromium": "playwright test --browser chromium --fully-parallel test/",
     "test:firefox": "playwright test --browser firefox --fully-parallel test/",

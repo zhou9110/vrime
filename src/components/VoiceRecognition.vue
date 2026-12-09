@@ -387,11 +387,12 @@ export default defineComponent({
     }
   },
   mounted() {
-    if ((window as any).navigator.mediaDevices.getUserMedia) {
+    // navigator.mediaDevices is undefined on insecure origins (plain HTTP on a
+    // LAN address), so guard it; an alert here would pop up on every page load.
+    if (typeof window.navigator.mediaDevices?.getUserMedia === 'function') {
       console.log('getUserMedia supported.');
     } else {
-      console.log('getUserMedia not supported on your browser!');
-      alert('getUserMedia not supported on your browser!');
+      console.warn('getUserMedia is not available (insecure context or unsupported browser); voice input is disabled.');
     }
   },
   watch: {
