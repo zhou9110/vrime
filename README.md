@@ -72,7 +72,15 @@
 
 VRIME 是纯静态网站，可以部署到任意静态服务器（Netlify、Vercel、Nginx 等），不需要后端。
 
-最快的方式（仅需 Node.js 和 pnpm，无需 C++ / emsdk 工具链）：
+推荐用 Docker（不需要安装任何开发环境）：
+
+```sh
+docker run -d --name vrime --restart unless-stopped -p 8000:80 ghcr.io/zhou9110/vrime:latest
+```
+
+然后访问 <http://localhost:8000>。
+
+也可以从源码构建（仅需 Node.js 和 pnpm，无需 C++ / emsdk 工具链）：
 
 ```sh
 git clone https://github.com/zhou9110/vrime.git
@@ -82,7 +90,7 @@ pnpm i
 pnpm run build-app   # 产物在 dist/，直接部署即可
 ```
 
-更多方式（Release 预构建包、Docker、托管平台配置、HTTPS 与语音输入等）请参考 [自行部署文档](doc/self-host.md)。
+更多方式（完整版 / 精简版镜像、Release 预构建包、托管平台配置、HTTPS 与语音输入等）请参考 [自行部署文档](doc/self-host.md)（[English](doc/self-host.en.md)）。
 
 <!-- ROADMAP -->
 ## 功能路线 Roadmap
@@ -350,18 +358,26 @@ vercel deploy --prebuilt --prod
 
 ## Docker
 
-Prebuilt multi-arch images are published to GitHub Container Registry:
+Prebuilt multi-arch images are published to GitHub Container Registry, in two variants:
 
 ```sh
-docker run -d --name vrime -p 8080:80 ghcr.io/zhou9110/vrime:latest
+# full: includes the speech model, voice input works offline (+200MB)
+docker run -d --name vrime -p 8000:80 ghcr.io/zhou9110/vrime:latest
+
+# slim: no speech model, voice input unavailable
+docker run -d --name vrime -p 8000:80 ghcr.io/zhou9110/vrime:latest-slim
 ```
 
-Then VRIME is accessible at <http://localhost:8080/>.
+Then VRIME is accessible at <http://localhost:8000/>.
 
 To build the image yourself with the prebuilt WASM committed in this repo:
 
 ```sh
-docker build -t vrime .
+# slim
+docker build -t vrime:slim .
+
+# full: downloads the speech model at build time (host without trailing slash)
+docker build --build-arg ASR_MODEL_URL=https://your-host.example.com/asr -t vrime:full .
 ```
 
 To compile the WASM engine from scratch inside Docker, use `Dockerfile.full`:

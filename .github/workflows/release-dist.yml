@@ -1,0 +1,67 @@
+name: release-dist
+
+# Builds the static site and attaches it to a GitHub Release, so that
+# "download, unzip, deploy" always gets the version of that release:
+#   vrime-dist.zip       the site without the speech model
+#   vrime-dist-full.zip  the site with the speech model (~210MB), only if the
+#                        repository variable VOICE_RECOGNITION_CDN is set
+#
+# Runs when a release is published. To attach files to an existing release
+# (for example one published before this workflow existed), run it by hand
+# from the Actions tab with that release's tag.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of an existing release to build and upload to
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  dist:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: |
+          npm i -g pnpm@9.12.2
+          pnpm i
+      - name: Download the speech model
+        if: ${{ vars.VOICE_RECOGNITION_CDN != '' }}
+        env:
+          # Host without a trailing slash. Only set for this step: the web
+          # build below must not see it, or it would load the model from the
+          # CDN instead of from the site itself.
+          VOICE_RECOGNITION_CDN: ${{ vars.VOICE_RECOGNITION_CDN }}
+        run: pnpm run speech-model
+      - name: Note when the speech model is skipped
+        if: ${{ vars.VOICE_RECOGNITION_CDN == '' }}
+        run: echo "::notice::VOICE_RECOGNITION_CDN is not set, so vrime-dist-full.zip is not built."
+      - name: Build
+        run: pnpm run build-app
+      - name: Package
+        run: |
+          mkdir out
+          # The site without the speech model. The archive root is dist/.
+          zip -rq out/vrime-dist.zip dist \
+            -x 'dist/sherpa-onnx-wasm-main-asr.wasm' 'dist/sherpa-onnx-wasm-main-asr.data'
+          # The site with it.
+          if [ -f dist/sherpa-onnx-wasm-main-asr.data ]; then
+            zip -rq out/vrime-dist-full.zip dist
+          fi
+          ls -lh out
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$TAG" out/*.zip --clobber --repo "$GITHUB_REPOSITORY"

@@ -1,7 +1,13 @@
 name: docker
 
-# Publishes the lightweight nginx image to GitHub Container Registry
-# (ghcr.io/<owner>/vrime) whenever a version tag such as v2.4.0 is pushed.
+# Publishes two images to GitHub Container Registry (ghcr.io/<owner>/vrime)
+# whenever a version tag such as v2.4.0 is pushed:
+#   X.Y.Z, X.Y, latest       full: includes the speech model, voice input works offline
+#   X.Y.Z-slim, latest-slim  slim: no speech model (about 200MB smaller), voice input unavailable
+#
+# The full variant downloads the model at build time from the repository
+# variable VOICE_RECOGNITION_CDN (Settings -> Secrets and variables -> Actions
+# -> Variables), the host without a trailing slash.
 on:
   push:
     tags:
@@ -17,8 +23,25 @@ jobs:
     permissions:
       contents: read
       packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: full
+            flavor_suffix: ''
+          - variant: slim
+            # onlatest: also name the moving tag latest-slim, not latest
+            flavor_suffix: 'suffix=-slim,onlatest=true'
     steps:
       - uses: actions/checkout@v4
+      - name: Require the model location for the full image
+        if: ${{ matrix.variant == 'full' && vars.VOICE_RECOGNITION_CDN == '' }}
+        run: |
+          echo "::error::Set the repository variable VOICE_RECOGNITION_CDN (speech model host, no trailing slash) to build the full image."
+          exit 1
+      # The final image stage runs `apk add openssl`, so building the arm64
+      # image on this amd64 runner needs emulation.
+      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -30,6 +53,9 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.IMAGE }}
+          flavor: |
+            latest=auto
+            ${{ matrix.flavor_suffix }}
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -43,7 +69,8 @@ jobs:
           push: true
           build-args: |
             COMMIT_SHA=${{ github.sha }}
+            ASR_MODEL_URL=${{ matrix.variant == 'full' && vars.VOICE_RECOGNITION_CDN || '' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.variant }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.variant }}
