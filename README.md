@@ -70,9 +70,19 @@
 <!-- GETTING STARTED -->
 ## 开始使用 Getting Started
 
-如果需要在本地运行，可以在 Release 页面下载打包后的文件，后续可以自行部署至任意服务器
+VRIME 是纯静态网站，可以部署到任意静态服务器（Netlify、Vercel、Nginx 等），不需要后端。
 
-(待补充)
+最快的方式（仅需 Node.js 和 pnpm，无需 C++ / emsdk 工具链）：
+
+```sh
+git clone https://github.com/zhou9110/vrime.git
+cd vrime
+npm i -g pnpm
+pnpm i
+pnpm run build-app   # 产物在 dist/，直接部署即可
+```
+
+更多方式（Release 预构建包、Docker、托管平台配置、HTTPS 与语音输入等）请参考 [自行部署文档](doc/self-host.md)。
 
 <!-- ROADMAP -->
 ## 功能路线 Roadmap
@@ -81,7 +91,7 @@
 * [ ] 模糊音设置
 * [x] 九键输入
 * [x] 键盘按键增加额外键位提示（例如五笔键位）
-* [ ] 文档：介绍如何自行部署
+* [x] 文档：介绍如何自行部署
 * [ ] 文档：功能介绍
 * [ ] Github Action 自动创建 Release
 
@@ -198,7 +208,7 @@ If you want to develop My RIME or know technical details, see [develop](doc/deve
 
 ## Self host
 
-Download latest [artifact](https://github.com/LibreService/my_rime/releases/download/latest/my-rime-dist.zip) built by GitHub Actions.
+See [self-host](doc/self-host.md) (written in Chinese) for how to build and deploy VRIME on your own server.
 
 ## Development workflow
 
@@ -340,13 +350,27 @@ vercel deploy --prebuilt --prod
 
 ## Docker
 
+Prebuilt multi-arch images are published to GitHub Container Registry:
+
 ```sh
-docker build \
-  --build-arg ENABLE_LOGGING=OFF \
-  -t my-rime .
-docker run --name my-rime -d my-rime
+docker run -d --name vrime -p 8080:80 ghcr.io/zhou9110/vrime:latest
 ```
 
-Let's say the IP address of the container is 172.17.0.2 (got by `docker inspect my-rime | grep IPAddress`), then My RIME is accessible at <http://172.17.0.2/>.
+Then VRIME is accessible at <http://localhost:8080/>.
+
+To build the image yourself with the prebuilt WASM committed in this repo:
+
+```sh
+docker build -t vrime .
+```
+
+To compile the WASM engine from scratch inside Docker, use `Dockerfile.full`:
+
+```sh
+docker build \
+  -f Dockerfile.full \
+  --build-arg ENABLE_LOGGING=OFF \
+  -t vrime-full .
+```
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>

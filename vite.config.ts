@@ -34,11 +34,23 @@ if (process.env.LIBRESERVICE_CDN) {
   ]
 }
 
+// COMMIT_SHA lets builds without a .git directory (e.g. Docker) set the version
+function getCommit () {
+  if (process.env.COMMIT_SHA) {
+    return process.env.COMMIT_SHA
+  }
+  try {
+    return execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {
+    return 'unknown'
+  }
+}
+
 const plugins = [
   replace({
     __LIBRESERVICE_CDN__: process.env.LIBRESERVICE_CDN || '',
     __VOICE_RECOGNITION_CDN__: process.env.VOICE_RECOGNITION_CDN || '',
-    __COMMIT__: execSync('git rev-parse HEAD').toString().trim(),
+    __COMMIT__: getCommit(),
     __BUILD_DATE__: new Date().toLocaleString()
   }),
   

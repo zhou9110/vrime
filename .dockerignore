@@ -3,3 +3,15 @@ build
 dist
 doc
 node_modules
+.git
+.github
+.claude
+.idea
+boost
+librime
+librime-lua
+lua
+test
+test-device
+*.md
+!public/*.md

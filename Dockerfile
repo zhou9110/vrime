@@ -1,48 +1,25 @@
-FROM node:20.4.0-bookworm as builder
+# Lightweight build: uses the prebuilt WASM engine and schemas committed in
+# the repository, so no emsdk / C++ toolchain is needed.
+# To compile the WASM engine from scratch, use Dockerfile.full instead.
 
-ARG ENABLE_LOGGING=ON
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS builder
 
-ENV ENABLE_LOGGING ${ENABLE_LOGGING}
+# The build runs without a .git directory; pass the commit explicitly.
+ARG COMMIT_SHA=unknown
+ENV COMMIT_SHA=${COMMIT_SHA}
 
-# Install tools and dependencies
-RUN apt update && apt install -y \
-    cmake \
-    ninja-build \
-    libboost-dev \
-    libboost-regex-dev \
-    libyaml-cpp-dev \
-    libleveldb-dev \
-    libmarisa-dev \
-    libopencc-dev
+RUN npm i -g pnpm@9.12.2
 
-# Set up Emscripten
-RUN git clone https://github.com/emscripten-core/emsdk.git && \
-    cd emsdk && \
-    ./emsdk install latest && \
-    ./emsdk activate latest
+WORKDIR /vrime
+COPY package.json pnpm-lock.yaml* .npmrc ./
+RUN pnpm i
 
-COPY / /my_rime
-WORKDIR /my_rime
+COPY . .
+RUN pnpm run build-app
 
-# Install pnpm and dev dependencies
-RUN npm i -g pnpm && \
-    pnpm i
+FROM nginx:1.27-alpine-slim
 
-# Get submodules and font
-RUN pnpm run submodule && \
-    pnpm run font
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder /vrime/dist /usr/share/nginx/html
 
-# Build WASM
-RUN export PATH="$PATH:/emsdk/upstream/emscripten" && \
-    pnpm run native && \
-    pnpm run schema && \
-    pnpm run lib && \
-    pnpm run wasm
-
-# Build webapp
-RUN pnpm run build
-
-
-FROM nginx:1.25.1-alpine-slim
-
-COPY --from=builder /my_rime/dist /usr/share/nginx/html
+EXPOSE 80

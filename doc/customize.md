@@ -11,7 +11,7 @@ However, you are more than welcomed to host a customized version of My RIME to d
 
 ## Step
 * Clone the repo. Do not use `--recurse-submodules`.
-* Replicate build steps locally. You may reference [README](../README.md), [Dockerfile](../Dockerfile) or `build` job of [CI script](../.github/workflows/build.yml).
+* Replicate build steps locally. You may reference [README](../README.md), [Dockerfile.full](../Dockerfile.full) or `build` job of [CI script](../.github/workflows/build.yml).
 Those steps work on Ubuntu latest stable and LTS release.
 It's highly recommended to be done BEFORE your customization, in order to locate problems.
 * Customize [schemas.json](../schemas.json).
