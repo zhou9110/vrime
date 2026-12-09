@@ -35,7 +35,14 @@ RUN pnpm run build-app
 
 FROM nginx:1.27-alpine-slim
 
+# openssl is only used at container start, to create the optional self-signed
+# HTTPS certificate (see docker/40-vrime-https.sh).
+RUN apk add --no-cache openssl
+
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/site.conf /etc/nginx/vrime-site.conf
+COPY docker/https.conf /etc/vrime/https.conf
+COPY --chmod=755 docker/40-vrime-https.sh /docker-entrypoint.d/40-vrime-https.sh
 COPY --from=builder /vrime/dist /usr/share/nginx/html
 
-EXPOSE 80
+EXPOSE 80 443

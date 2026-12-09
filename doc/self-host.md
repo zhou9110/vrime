@@ -34,9 +34,32 @@ docker rm -f vrime
 docker run -d --name vrime --restart unless-stopped -p 8000:80 ghcr.io/zhou9110/vrime:latest
 ```
 
-> **关于 HTTPS**：镜像本身只提供 HTTP。在运行 Docker 的这台电脑上用 `localhost` 访问，所有功能（包括语音输入）都可用；
-> 但手机、头显等**其他设备**通过局域网地址访问时，浏览器要求 HTTPS 才允许使用麦克风、安装应用和离线缓存，
-> 只用 HTTP 的话只能打字。需要时请在容器前放置 Caddy、Traefik 或云厂商的负载均衡器来提供 HTTPS（见下文“服务器要求”）。
+### HTTPS（自签名证书）
+
+镜像同时提供 HTTP（80）和 HTTPS（443）。HTTPS 使用容器启动时自动生成的自签名证书。
+在运行 Docker 的这台电脑上用 `localhost` 访问，所有功能（包括语音输入）都可用，不需要 HTTPS；
+但手机、头显等**其他设备**通过局域网地址访问时，浏览器要求 HTTPS 才允许使用麦克风、安装应用和离线缓存。
+
+```sh
+docker run -d --name vrime --restart unless-stopped \
+  -p 8000:80 -p 8443:443 \
+  -v vrime-certs:/etc/vrime/certs \
+  ghcr.io/zhou9110/vrime:latest
+```
+
+* `-p 8443:443`：HTTPS 端口，电脑上的端口可以换成别的。
+* `-v vrime-certs:/etc/vrime/certs`：把证书保存在卷里。不加的话，每次重新创建容器都会生成新证书，浏览器里的“继续访问”需要重新确认一次。
+* `-e VRIME_HTTPS=off`：不需要 HTTPS 时关闭它。
+
+其他设备访问 `https://<电脑地址>:8443` 时，浏览器会提示证书不受信任：证书是自签名的，而且容器无法知道宿主机的局域网地址，
+所以证书里只有 `localhost`。点击“高级 → 仍然访问”即可使用。在 Meta Quest 上这样访问时，打字和复制粘贴已验证可用
+（验证用的是单文件程序的证书，这个镜像的证书没有在头显上实测），语音输入尚未实测。
+这样访问时无法安装应用和离线使用，因为浏览器要求证书受信任才允许注册 Service Worker。
+
+> 想让其他设备完全受信任（可以安装应用、离线使用）：在容器前放置 Caddy、Traefik 或云厂商的负载均衡器，由它提供受信任的证书，
+> 并用 `-e VRIME_HTTPS=off` 关闭这里的 HTTPS。
+
+证书有效期约 2 年，剩余不足 30 天时，容器启动时会自动更换；私钥只保存在卷里，不会被网页提供下载。
 
 ### 自己构建镜像
 

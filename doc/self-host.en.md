@@ -38,11 +38,38 @@ docker rm -f vrime
 docker run -d --name vrime --restart unless-stopped -p 8000:80 ghcr.io/zhou9110/vrime:latest
 ```
 
-> **About HTTPS**: the image itself only serves HTTP. On the computer that runs Docker, opening the site through
-> `localhost` gives you every feature, including voice input. But when **other devices** (phones, headsets) open it
-> through a LAN address, browsers only allow the microphone, app installation and offline caching over HTTPS, so with
-> plain HTTP you can only type. If you need that, put Caddy, Traefik or a cloud load balancer in front of the container
-> to provide HTTPS (see "Server requirements" below).
+### HTTPS (self-signed certificate)
+
+The image serves both HTTP (80) and HTTPS (443). HTTPS uses a self-signed certificate that is generated when the
+container starts. On the computer that runs Docker, opening the site through `localhost` gives you every feature,
+including voice input, without HTTPS. But when **other devices** (phones, headsets) open it through a LAN address,
+browsers only allow the microphone, app installation and offline caching over HTTPS.
+
+```sh
+docker run -d --name vrime --restart unless-stopped \
+  -p 8000:80 -p 8443:443 \
+  -v vrime-certs:/etc/vrime/certs \
+  ghcr.io/zhou9110/vrime:latest
+```
+
+* `-p 8443:443`: the HTTPS port; the port on your computer can be changed.
+* `-v vrime-certs:/etc/vrime/certs`: keeps the certificate in a volume. Without it, a new certificate is generated
+  every time the container is recreated, and the browser's "proceed anyway" has to be confirmed again.
+* `-e VRIME_HTTPS=off`: turns HTTPS off when you do not need it.
+
+When another device opens `https://<computer address>:8443`, the browser warns that the certificate is not trusted:
+it is self-signed, and a container cannot know the LAN address of its host, so the certificate only covers `localhost`.
+Click "Advanced → Proceed anyway" to use the site. On a Meta Quest opened this way, typing and copy/paste are verified
+to work (that was verified with the certificate of the single-file program; this image's certificate has not been
+tried on a headset), and voice input has not been tested. Opened this way you cannot install the app or use it
+offline, because browsers only allow the service worker to register when the certificate is trusted.
+
+> To make other devices fully trust the site (so the app can be installed and used offline), put Caddy, Traefik or a
+> cloud load balancer in front, let it provide a trusted certificate, and turn the built-in HTTPS off with
+> `-e VRIME_HTTPS=off`.
+
+The certificate is valid for about 2 years and is replaced automatically when the container starts with less than 30
+days left; the private key stays in the volume and is never served over the web.
 
 ### Building the image yourself
 
