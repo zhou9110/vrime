@@ -1,5 +1,7 @@
 # 自行部署 Self-hosting
 
+[English](./self-host.en.md)
+
 VRIME 是一个**纯静态**网站：所有计算（包括 RIME 输入法引擎）都通过 WebAssembly 在浏览器里完成，
 不需要后端服务，也不需要数据库。你只需要把构建产物放到任意静态文件服务器上即可。
 
