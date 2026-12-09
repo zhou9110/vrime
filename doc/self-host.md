@@ -47,25 +47,38 @@ pnpm run preview
 
 ## 方式三：Docker
 
-直接使用发布在 GitHub Container Registry 的镜像（nginx 托管，支持 amd64 / arm64）：
+直接使用发布在 GitHub Container Registry 的镜像（nginx 托管，支持 amd64 / arm64）。有两个版本：
+
+| 标签 | 内容 |
+| --- | --- |
+| `latest`、`2.4.0` | **完整版**：内置语音识别模型，语音输入开箱即用、可离线（镜像约多 200MB） |
+| `latest-slim`、`2.4.0-slim` | **精简版**：不含语音模型，体积更小，语音输入不可用，其余功能相同 |
 
 ```sh
-docker run -d --name vrime -p 8080:80 ghcr.io/zhou9110/vrime:latest
+docker run -d --name vrime -p 8000:80 ghcr.io/zhou9110/vrime:latest
 ```
 
-然后访问 <http://localhost:8080>。也可以指定版本号，例如 `ghcr.io/zhou9110/vrime:2.4.0`。
+然后访问 <http://localhost:8000>。
 注意：手机 / 头显等其他设备访问时请使用 HTTPS（见下文），可以在容器前放置 Caddy、Traefik 或云厂商的负载均衡器来终止 TLS。
 
 自己构建镜像：
 
 ```sh
-docker build -t vrime .
-docker run -d --name vrime -p 8080:80 vrime
+# 精简版（默认）
+docker build -t vrime:slim .
+
+# 完整版：构建时从指定地址下载语音模型（地址不带结尾的 /）
+docker build --build-arg ASR_MODEL_URL=https://your-host.example.com/asr -t vrime:full .
+
+docker run -d --name vrime -p 8000:80 vrime:full
 ```
 
-仓库根目录的 [Dockerfile](../Dockerfile) 使用仓库内预编译的 WASM，只需约一分钟。
+仓库根目录的 [Dockerfile](../Dockerfile) 使用仓库内预编译的 WASM，只需约一分钟（完整版需要另外下载模型）。
 [Dockerfile.full](../Dockerfile.full) 则会从零开始编译整个 WASM 引擎，耗时很长、占用资源较多，
 只有在你需要修改 RIME 引擎时才有必要使用。
+
+> 维护者：CI 构建完整版时需要在仓库的 Actions 变量中设置 `VOICE_RECOGNITION_CDN`（模型所在地址，不带结尾的 `/`），
+> 否则完整版镜像会构建失败。
 
 ## 部署到托管平台
 
@@ -91,12 +104,14 @@ Netlify、Vercel、Cloudflare Pages、GitHub Pages 等平台都可以使用，�
 ## 语音输入（可选）
 
 语音输入使用 [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) 的 WebAssembly 模型。
-这两个体积较大的模型文件**不在仓库中**：
+这两个体积较大（合计约 210MB）的模型文件**不在仓库中**：
 
 * `sherpa-onnx-wasm-main-asr.wasm`
 * `sherpa-onnx-wasm-main-asr.data`
 
-如果你没有准备这两个文件，只有语音输入按钮不可用，其余输入功能不受影响。需要启用语音输入时，有两种做法：
+**Docker 完整版**镜像已经内置了它们，不需要做任何事。
+其他部署方式如果没有这两个文件，只有语音输入按钮不可用（下载时会提示出错），其余输入功能不受影响。
+需要启用语音输入时，有两种做法：
 
 1. 把这两个文件放进 `public/` 目录（或构建后放到 `dist/` 根目录），与网站同源部署；
 2. 把它们放在另一个地址（例如对象存储 / CDN），构建时通过环境变量指定**以 `/` 结尾**的地址：
@@ -107,10 +122,13 @@ Netlify、Vercel、Cloudflare Pages、GitHub Pages 等平台都可以使用，�
 
    该地址需要允许跨域访问（CORS）。
 
-如果你已经有一个托管这两个文件的地址，也可以用 `pnpm run speech-model` 把它们下载到 `public/`
+如果你已经有一个托管这两个文件的地址，可以用 `pnpm run speech-model` 把它们下载到 `public/`
 （此脚本读取的 `VOICE_RECOGNITION_CDN` **不带**结尾的 `/`）。
 
-模型文件下载后会缓存在浏览器的 IndexedDB 中，不会重复下载。
+> **缓存的已知问题**：应用会尝试把模型缓存到浏览器的 IndexedDB 里，但在我们的测试中，
+> 约 200MB 的 `sherpa-onnx-wasm-main-asr.data` 写入缓存时出现了 `AbortError`（仅小文件 `.wasm` 缓存成功），
+> 也就是说每次打开语音面板都可能重新下载约 200MB。使用本机或局域网内置的模型时，这通常不是问题；
+> 如果通过较慢的网络访问，请留意流量。
 
 ## 更新部署
 
