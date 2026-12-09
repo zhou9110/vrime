@@ -4,11 +4,17 @@
 #
 # Two variants:
 #   slim (default)  docker build -t vrime .
-#       No speech model: voice input is unavailable (about 330MB smaller).
+#       No speech model in the image (about 330MB smaller). Voice input is
+#       unavailable, unless ASR_CDN_URL is given:
+#         docker build --build-arg ASR_CDN_URL=https://host/path -t vrime .
+#       then the address is built into the web app and the browser downloads the
+#       model from there when voice input is used (needs internet access).
 #   full            docker build --build-arg ASR_MODEL_URL=https://host/path -t vrime .
 #       Downloads sherpa-onnx-wasm-main-asr.{wasm,data} (~210MB) from
 #       ASR_MODEL_URL (no trailing slash) and ships them in the image, so voice
 #       input works offline.
+# Both URL arguments may be given with or without a trailing slash. Use at most
+# one; if both are given, ASR_MODEL_URL wins.
 
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS builder
 
@@ -28,10 +34,16 @@ COPY . .
 # later RUN, and the web build would then bake that CDN into the app instead
 # of loading the models from the image itself.
 ARG ASR_MODEL_URL=
+ARG ASR_CDN_URL=
 RUN if [ -n "$ASR_MODEL_URL" ]; then \
-      VOICE_RECOGNITION_CDN="$ASR_MODEL_URL" pnpm run speech-model; \
+      VOICE_RECOGNITION_CDN="${ASR_MODEL_URL%/}" pnpm run speech-model; \
     fi
-RUN pnpm run build-app
+# ASR_CDN_URL (slim): the browser appends the file name to this address, so it
+# needs a trailing slash. Ignored when the model is shipped in the image.
+RUN if [ -n "$ASR_CDN_URL" ] && [ -z "$ASR_MODEL_URL" ]; then \
+      export VOICE_RECOGNITION_CDN="${ASR_CDN_URL%/}/"; \
+    fi; \
+    pnpm run build-app
 
 FROM nginx:1.27-alpine-slim
 

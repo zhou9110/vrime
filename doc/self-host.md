@@ -32,7 +32,7 @@ TL;DR:
 | 标签 | 内容 | 拉取大小 |
 | --- | --- | --- |
 | `latest`、`2.4.0` | **完整版**：内置语音识别模型，语音输入开箱即用、可离线 | 约 270MB |
-| `latest-slim`、`2.4.0-slim` | **精简版**：不含语音模型，语音输入不可用，其余功能相同 | 约 95MB |
+| `latest-slim`、`2.4.0-slim` | **精简版**：镜像里不含语音模型，使用语音时由浏览器从 CDN 下载（约 200MB，需要联网），其余功能相同 | 约 95MB |
 
 **升级**：`docker pull` 新镜像，`docker rm -f vrime` 后重新执行上面的 `docker run`。
 只要访问地址和端口不变，浏览器里的设置和用户词库就不受影响。
@@ -55,8 +55,9 @@ TL;DR:
 <summary><b>进阶：自己构建镜像</b></summary>
 
 ```sh
-docker build -t vrime:slim .   # 精简版
-docker build --build-arg ASR_MODEL_URL=https://your-host.example.com/asr -t vrime:full .   # 完整版：构建时下载语音模型（地址不带结尾的 /）
+docker build -t vrime:slim .   # 精简版，没有语音输入
+docker build --build-arg ASR_CDN_URL=https://your-host.example.com/asr -t vrime:slim .   # 精简版：使用语音时由浏览器从该地址下载模型
+docker build --build-arg ASR_MODEL_URL=https://your-host.example.com/asr -t vrime:full .   # 完整版：构建时下载语音模型并放进镜像
 ```
 
 [Dockerfile.full](../Dockerfile.full) 会从零编译整个 WASM 引擎，非常慢，只有修改 RIME 引擎时才需要。
@@ -105,7 +106,7 @@ Netlify、Vercel、Cloudflare Pages、GitHub Pages 等平台都可以使用，�
 
 语音输入使用 [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) 的 WebAssembly 模型。
 这两个文件（合计约 210MB）**不在仓库中**：`sherpa-onnx-wasm-main-asr.wasm` 和 `sherpa-onnx-wasm-main-asr.data`。
-Docker 完整版已内置；其他方式没有它们时，只有语音输入不可用，其余功能不受影响。需要时：
+Docker 完整版已内置，精简版（官方镜像）在使用语音时由浏览器从 CDN 下载；其他方式没有它们时，只有语音输入不可用，其余功能不受影响。需要时：
 
 1. 把两个文件放进 `public/`（或构建后放到 `dist/` 根目录），与网站同源部署；
 2. 或放在其他地址（对象存储 / CDN，需允许 CORS），构建时指定**以 `/` 结尾**的地址：
