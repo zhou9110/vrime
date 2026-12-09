@@ -3,7 +3,59 @@
 VRIME 是一个**纯静态**网站：所有计算（包括 RIME 输入法引擎）都通过 WebAssembly 在浏览器里完成，
 不需要后端服务，也不需要数据库。你只需要把构建产物放到任意静态文件服务器上即可。
 
-## 方式一：从源码构建（推荐）
+## 方式一：Docker（推荐）
+
+推荐用 Docker：不需要安装 Node.js、pnpm 等任何开发环境，镜像里已经包含了完整的网站（nginx 托管，支持 amd64 / arm64），
+有版本号，升级也只是换一个镜像。只需要先[安装 Docker](https://docs.docker.com/get-docker/)。
+
+```sh
+docker run -d --name vrime --restart unless-stopped -p 8000:80 ghcr.io/zhou9110/vrime:latest
+```
+
+然后访问 <http://localhost:8000>。`-p 8000:80` 里的 `8000` 是电脑上的端口，可以换成别的；
+`--restart unless-stopped` 让它在电脑重启后自动运行。
+
+镜像有两个版本：
+
+| 标签 | 内容 | 大小（估算） |
+| --- | --- | --- |
+| `latest`、`2.4.0` | **完整版**：内置语音识别模型，语音输入开箱即用、可离线 | 拉取约 270MB，解压后约 410MB |
+| `latest-slim`、`2.4.0-slim` | **精简版**：不含语音模型，语音输入不可用，其余功能相同 | 拉取约 95MB，解压后约 210MB |
+
+大多数人用完整版即可；只想打字、想省空间或流量时用精简版。也可以指定具体版本号，例如 `ghcr.io/zhou9110/vrime:2.4.0`。
+
+**升级**：拉取新镜像，再重新创建容器即可，只要访问地址和端口不变，浏览器里保存的设置和用户词库就不受影响（它们存在浏览器里，不在容器里；换了端口会被当成另一个网站）：
+
+```sh
+docker pull ghcr.io/zhou9110/vrime:latest
+docker rm -f vrime
+docker run -d --name vrime --restart unless-stopped -p 8000:80 ghcr.io/zhou9110/vrime:latest
+```
+
+> **关于 HTTPS**：镜像本身只提供 HTTP。在运行 Docker 的这台电脑上用 `localhost` 访问，所有功能（包括语音输入）都可用；
+> 但手机、头显等**其他设备**通过局域网地址访问时，浏览器要求 HTTPS 才允许使用麦克风、安装应用和离线缓存，
+> 只用 HTTP 的话只能打字。需要时请在容器前放置 Caddy、Traefik 或云厂商的负载均衡器来提供 HTTPS（见下文“服务器要求”）。
+
+### 自己构建镜像
+
+```sh
+# 精简版（默认）
+docker build -t vrime:slim .
+
+# 完整版：构建时从指定地址下载语音模型（地址不带结尾的 /）
+docker build --build-arg ASR_MODEL_URL=https://your-host.example.com/asr -t vrime:full .
+
+docker run -d --name vrime -p 8000:80 vrime:full
+```
+
+仓库根目录的 [Dockerfile](../Dockerfile) 使用仓库内预编译的 WASM，只需约一分钟（完整版需要另外下载模型）。
+[Dockerfile.full](../Dockerfile.full) 则会从零开始编译整个 WASM 引擎，耗时很长、占用资源较多，
+只有在你需要修改 RIME 引擎时才有必要使用。
+
+> 维护者：CI 构建完整版时需要在仓库的 Actions 变量中设置 `VOICE_RECOGNITION_CDN`（模型所在地址，不带结尾的 `/`），
+> 否则完整版镜像会构建失败。
+
+## 方式二：从源码构建
 
 仓库已经包含预编译好的 `rime.wasm` / `rime.js` / `rime.data` / `worker.js` 以及各输入方案，
 所以**不需要** emsdk、cmake、boost 等 C++ 工具链，只需要 Node.js 和 pnpm。
@@ -37,48 +89,13 @@ pnpm run preview
 > **关于 `pnpm run build`**：这是维护者发布时使用的完整流程（含类型检查、清理输入方案、重新编译 worker）。
 > 自行部署使用 `pnpm run build-app` 即可。
 
-## 方式二：下载预构建文件
+## 方式三：下载预构建文件
 
 在 [Releases](https://github.com/zhou9110/vrime/releases) 页面的 `latest` 版本中提供了 `vrime-dist.zip`，
 解压后即是可直接部署的静态文件。
 
 > **注意**：该压缩包不会随每个版本自动更新（上一次更新时间请以 Releases 页面为准），可能比 vrime.org 上的版本旧。
-> 如果需要最新版本，请使用方式一从源码构建。
-
-## 方式三：Docker
-
-直接使用发布在 GitHub Container Registry 的镜像（nginx 托管，支持 amd64 / arm64）。有两个版本：
-
-| 标签 | 内容 |
-| --- | --- |
-| `latest`、`2.4.0` | **完整版**：内置语音识别模型，语音输入开箱即用、可离线（镜像约多 200MB） |
-| `latest-slim`、`2.4.0-slim` | **精简版**：不含语音模型，体积更小，语音输入不可用，其余功能相同 |
-
-```sh
-docker run -d --name vrime -p 8000:80 ghcr.io/zhou9110/vrime:latest
-```
-
-然后访问 <http://localhost:8000>。
-注意：手机 / 头显等其他设备访问时请使用 HTTPS（见下文），可以在容器前放置 Caddy、Traefik 或云厂商的负载均衡器来终止 TLS。
-
-自己构建镜像：
-
-```sh
-# 精简版（默认）
-docker build -t vrime:slim .
-
-# 完整版：构建时从指定地址下载语音模型（地址不带结尾的 /）
-docker build --build-arg ASR_MODEL_URL=https://your-host.example.com/asr -t vrime:full .
-
-docker run -d --name vrime -p 8000:80 vrime:full
-```
-
-仓库根目录的 [Dockerfile](../Dockerfile) 使用仓库内预编译的 WASM，只需约一分钟（完整版需要另外下载模型）。
-[Dockerfile.full](../Dockerfile.full) 则会从零开始编译整个 WASM 引擎，耗时很长、占用资源较多，
-只有在你需要修改 RIME 引擎时才有必要使用。
-
-> 维护者：CI 构建完整版时需要在仓库的 Actions 变量中设置 `VOICE_RECOGNITION_CDN`（模型所在地址，不带结尾的 `/`），
-> 否则完整版镜像会构建失败。
+> 如果需要最新版本，请使用方式二从源码构建。
 
 ## 部署到托管平台
 
@@ -132,7 +149,7 @@ Netlify、Vercel、Cloudflare Pages、GitHub Pages 等平台都可以使用，�
 
 ## 更新部署
 
-重新拉取代码并构建、覆盖 `dist/` 即可。应用是 PWA 并启用了自动更新，
+Docker：拉取新镜像并重新创建容器（见方式一）。其他方式：重新拉取代码并构建、覆盖 `dist/` 即可。应用是 PWA 并启用了自动更新，
 用户再次打开页面后会在后台拉取新版本，并在下次加载时生效。
 
 ## 进阶

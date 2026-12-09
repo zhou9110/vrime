@@ -72,7 +72,15 @@
 
 VRIME 是纯静态网站，可以部署到任意静态服务器（Netlify、Vercel、Nginx 等），不需要后端。
 
-最快的方式（仅需 Node.js 和 pnpm，无需 C++ / emsdk 工具链）：
+推荐用 Docker（不需要安装任何开发环境）：
+
+```sh
+docker run -d --name vrime --restart unless-stopped -p 8000:80 ghcr.io/zhou9110/vrime:latest
+```
+
+然后访问 <http://localhost:8000>。
+
+也可以从源码构建（仅需 Node.js 和 pnpm，无需 C++ / emsdk 工具链）：
 
 ```sh
 git clone https://github.com/zhou9110/vrime.git
@@ -82,7 +90,7 @@ pnpm i
 pnpm run build-app   # 产物在 dist/，直接部署即可
 ```
 
-更多方式（Release 预构建包、Docker、托管平台配置、HTTPS 与语音输入等）请参考 [自行部署文档](doc/self-host.md)。
+更多方式（完整版 / 精简版镜像、Release 预构建包、托管平台配置、HTTPS 与语音输入等）请参考 [自行部署文档](doc/self-host.md)。
 
 <!-- ROADMAP -->
 ## 功能路线 Roadmap
