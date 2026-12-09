@@ -3,11 +3,15 @@ name: docker
 # Publishes two images to GitHub Container Registry (ghcr.io/<owner>/vrime)
 # whenever a version tag such as v2.4.0 is pushed:
 #   X.Y.Z, X.Y, latest       full: includes the speech model, voice input works offline
-#   X.Y.Z-slim, latest-slim  slim: no speech model (about 200MB smaller), voice input unavailable
+#   X.Y.Z-slim, latest-slim  slim: no speech model in the image (about 200MB smaller); the voice
+#                            model is downloaded by the browser from the VOICE_RECOGNITION_CDN
+#                            address when voice input is used (needs internet access)
 #
-# The full variant downloads the model at build time from the repository
-# variable VOICE_RECOGNITION_CDN (Settings -> Secrets and variables -> Actions
-# -> Variables), the host without a trailing slash.
+# Both variants use the repository variable VOICE_RECOGNITION_CDN (Settings ->
+# Secrets and variables -> Actions -> Variables), the address with or without a
+# trailing slash: the full image downloads the model from it at build time, the
+# slim image builds it into the web app. Without the variable the full job
+# fails, and the slim image simply has no voice input.
 on:
   push:
     tags:
@@ -70,6 +74,7 @@ jobs:
           build-args: |
             COMMIT_SHA=${{ github.sha }}
             ASR_MODEL_URL=${{ matrix.variant == 'full' && vars.VOICE_RECOGNITION_CDN || '' }}
+            ASR_CDN_URL=${{ matrix.variant == 'slim' && vars.VOICE_RECOGNITION_CDN || '' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.variant }}

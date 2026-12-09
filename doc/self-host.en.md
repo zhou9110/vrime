@@ -33,7 +33,7 @@ The image comes in two variants:
 | Tag | Content | Download size |
 | --- | --- | --- |
 | `latest`, `2.4.0` | **Full**: includes the speech recognition model, so voice input works out of the box and offline | about 270MB |
-| `latest-slim`, `2.4.0-slim` | **Slim**: no speech model, voice input is unavailable, everything else is the same | about 95MB |
+| `latest-slim`, `2.4.0-slim` | **Slim**: no speech model in the image; when voice input is used, the browser downloads it from a CDN (about 200MB, needs internet access); everything else is the same | about 95MB |
 
 **Upgrading**: `docker pull` the new image, `docker rm -f vrime`, then run the `docker run` command above again.
 As long as the address and port you open the site with stay the same, the settings and user dictionary saved in your
@@ -59,8 +59,9 @@ the app or use it offline.
 <summary><b>Advanced: building the image yourself</b></summary>
 
 ```sh
-docker build -t vrime:slim .   # slim
-docker build --build-arg ASR_MODEL_URL=https://your-host.example.com/asr -t vrime:full .   # full: downloads the speech model at build time (no trailing slash)
+docker build -t vrime:slim .   # slim, no voice input
+docker build --build-arg ASR_CDN_URL=https://your-host.example.com/asr -t vrime:slim .   # slim: the browser downloads the model from this address when voice input is used
+docker build --build-arg ASR_MODEL_URL=https://your-host.example.com/asr -t vrime:full .   # full: downloads the speech model at build time and puts it in the image
 ```
 
 [Dockerfile.full](../Dockerfile.full) compiles the whole WASM engine from scratch, which is very slow; you only need it
@@ -112,7 +113,7 @@ Netlify, Vercel, Cloudflare Pages, GitHub Pages and similar platforms all work, 
 
 Voice input uses the WebAssembly model of [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx).
 These two files (about 210MB in total) are **not in the repository**: `sherpa-onnx-wasm-main-asr.wasm` and
-`sherpa-onnx-wasm-main-asr.data`. The Docker full image includes them; with the other methods, without them only voice
+`sherpa-onnx-wasm-main-asr.data`. The Docker full image includes them, and the (official) slim image makes the browser download them from a CDN when voice input is used; with the other methods, without them only voice
 input stops working and the rest is not affected. To enable it:
 
 1. Put the two files in `public/` (or in the root of `dist/` after the build), so they are served from the same origin as the site;
