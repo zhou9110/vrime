@@ -46,7 +46,7 @@ TL;DR:
 其他设备访问 `https://<电脑地址>:8443`，浏览器会提示证书不受信任（自签名，证书里只有 `localhost`），
 点击“高级 → 仍然访问”即可使用，但无法安装应用和离线使用。
 
-* 想让其他设备完全受信任：在前面放 Caddy、Traefik 等，由它提供受信任的证书。
+* 想让其他设备完全受信任：在前面放 Caddy、Traefik 等，由它提供受信任的证书；或者改用方式四的单文件程序（安装一次它的根证书即可）。
 * `-e VRIME_HTTPS=off`：关闭容器里的 HTTPS（例如已经有自己的反向代理时）。
 
 </details>
@@ -82,6 +82,41 @@ pnpm run build-app   # 产物在 dist/，部署到静态服务器即可
 
 `pnpm run preview` 可以在本地预览（<http://localhost:4173>）。
 `pnpm run build` 是维护者的完整发布流程，自行部署用 `build-app` 即可。
+
+## 方式四：单文件可执行程序（在自己电脑上使用）
+
+一个文件就是完整的网站（含语音识别模型）：运行后在本机启动服务并打开浏览器，同一局域网里的其他设备（手机、头显）也能访问。
+目前没有预编译的下载，需要自己构建（需要 Node.js、pnpm 和 [Go](https://go.dev/dl/) 1.22+）：
+
+```sh
+# 语音模型不在仓库里，先下载到 public/（只需一次，地址不带结尾的 /）
+VOICE_RECOGNITION_CDN=https://your-host.example.com/asr pnpm run speech-model
+
+pnpm run exe             # 构建当前系统的版本，输出到 release/
+pnpm run exe -- --all    # 构建 macOS / Windows / Linux 的全部版本
+```
+
+没有模型时也能构建，只是没有语音输入。每个程序约 290MB。
+
+运行后命令行会显示本机地址、局域网地址和二维码：其他设备输入局域网地址（例如 `192.168.1.23:788`）或扫码即可。
+
+* 默认端口 788（HTTP）和 789（HTTPS），不可用时退回 8080 和 8443。其他设备访问 HTTP 地址时会自动跳转到 HTTPS。
+* 其他设备首次访问会提示证书不受信任（证书由程序自己生成），点击“高级 → 仍然访问”即可使用。
+  在 Meta Quest 上这样访问时，打字和复制粘贴已验证可用，语音输入尚未实测。
+* 程序没有签名：从网上下载的副本会被 macOS Gatekeeper / Windows SmartScreen 拦截，需要手动放行；自己构建的没有这个问题。
+* 第一次运行时，系统防火墙可能询问是否允许接收连接，需要允许。
+
+<details>
+<summary><b>进阶：选项与证书</b></summary>
+
+* 命令行选项：`-port` / `-https-port` 指定端口，`-no-https` 关闭 HTTPS，`-local` 只允许本机访问，
+  `-no-open` 不自动打开浏览器，`-no-qr` 不显示二维码。
+* Linux 上 788 / 789 需要权限，否则会退回 8080 / 8443；可以执行 `sudo setcap 'cap_net_bind_service=+ep' ./vrime-linux-x64`（这条命令没有在 Linux 上实测）。
+* 想让设备完全信任（可以安装应用、离线使用）：在设备上打开 `http://<电脑地址>:788/vrime-ca.crt` 安装并信任根证书。
+  根证书只能为内网地址、`localhost` 和 `*.local` 签发。Meta Quest 无法安装证书，只能点击放行。
+* 浏览器按地址（包括端口）分别保存设置和用户词库，换了端口会被当成另一个网站。
+
+</details>
 
 ## 部署到托管平台
 

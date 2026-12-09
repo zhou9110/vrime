@@ -50,7 +50,7 @@ When another device opens `https://<computer address>:8443`, the browser warns t
 is self-signed and only covers `localhost`). Click "Advanced → Proceed anyway" to use the site, but you cannot install
 the app or use it offline.
 
-* To make other devices fully trust the site, put Caddy, Traefik or similar in front and let it provide a trusted certificate.
+* To make other devices fully trust the site, put Caddy, Traefik or similar in front and let it provide a trusted certificate; or use the single-file program of Method 4 instead (install its root certificate once).
 * `-e VRIME_HTTPS=off`: turns off the HTTPS inside the container (for example when you already have your own reverse proxy).
 
 </details>
@@ -89,6 +89,43 @@ pnpm run build-app   # the output is in dist/, deploy it to a static server
 
 `pnpm run preview` previews it locally (<http://localhost:4173>).
 `pnpm run build` is the maintainers' full release pipeline; for self-hosting, `build-app` is enough.
+
+## Method 4: Single-file executable (on your own computer)
+
+One file is the complete site (including the speech recognition model): when run, it starts a server on this computer
+and opens the browser, and other devices on the same network (phones, headsets) can reach it too.
+There is no prebuilt download yet, so you build it yourself (you need Node.js, pnpm and [Go](https://go.dev/dl/) 1.22+):
+
+```sh
+# The speech model is not in the repository: download it into public/ first (once; no trailing slash)
+VOICE_RECOGNITION_CDN=https://your-host.example.com/asr pnpm run speech-model
+
+pnpm run exe             # build for this system, output in release/
+pnpm run exe -- --all    # build for macOS / Windows / Linux
+```
+
+It also builds without the model, just without voice input. Each program is about 290MB.
+
+After starting, the command line shows this computer's address, the LAN address and a QR code: on another device, type
+the LAN address (for example `192.168.1.23:788`) or scan the code.
+
+* Default ports are 788 (HTTP) and 789 (HTTPS), falling back to 8080 and 8443 if unavailable. Other devices opening the HTTP address are redirected to HTTPS.
+* The first time another device opens it, the browser warns that the certificate is not trusted (the program generates it itself); click "Advanced → Proceed anyway" to use the site.
+  On a Meta Quest opened this way, typing and copy/paste are verified to work; voice input has not been tested.
+* The program is not signed: copies downloaded from the internet are blocked by macOS Gatekeeper / Windows SmartScreen until you allow them; a copy you built yourself is not.
+* The first time it runs, the system firewall may ask whether to allow incoming connections; allow it.
+
+<details>
+<summary><b>Advanced: options and certificates</b></summary>
+
+* Command-line options: `-port` / `-https-port` set the ports, `-no-https` turns off HTTPS, `-local` only allows this
+  computer, `-no-open` does not open the browser, `-no-qr` does not print the QR code.
+* On Linux, 788 / 789 need privileges, otherwise it falls back to 8080 / 8443; you can run `sudo setcap 'cap_net_bind_service=+ep' ./vrime-linux-x64` (this command has not been tested on Linux).
+* To make a device fully trust it (so the app can be installed and used offline): on the device open `http://<computer address>:788/vrime-ca.crt` and install and trust the root certificate.
+  It can only issue certificates for private-network addresses, `localhost` and `*.local`. A Meta Quest cannot install certificates, so clicking through is the only option there.
+* Browsers keep settings and the user dictionary per address (including the port); a different port counts as a different website.
+
+</details>
 
 ## Deploying to a hosting platform
 

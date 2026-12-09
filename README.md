@@ -90,7 +90,7 @@ pnpm i
 pnpm run build-app   # 产物在 dist/，直接部署即可
 ```
 
-更多方式（完整版 / 精简版镜像、Release 预构建包、托管平台配置、HTTPS 与语音输入等）请参考 [自行部署文档](doc/self-host.md)（[English](doc/self-host.en.md)）。
+更多方式（完整版 / 精简版镜像、Release 预构建包、单文件可执行程序、托管平台配置、HTTPS 与语音输入等）请参考 [自行部署文档](doc/self-host.md)（[English](doc/self-host.en.md)）。
 
 <!-- ROADMAP -->
 ## 功能路线 Roadmap
