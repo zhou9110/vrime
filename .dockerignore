@@ -17,3 +17,5 @@ test-device
 !public/*.md
 public/sherpa-onnx-wasm-main-asr.wasm
 public/sherpa-onnx-wasm-main-asr.data
+desktop
+release

@@ -44,3 +44,11 @@ build
 # target-files.json
 # target-version.json
 # *.woff2
+
+# standalone executable
+release
+desktop/assets.zip
+
+# speech recognition models (downloaded by `pnpm run speech-model`)
+public/sherpa-onnx-wasm-main-asr.wasm
+public/sherpa-onnx-wasm-main-asr.data
